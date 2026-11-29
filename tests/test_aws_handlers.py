@@ -75,6 +75,8 @@ def test_register_check_in_and_read_back(aws):
 
 def test_bad_itinerary_is_a_400_and_unknown_trek_a_404(aws):
     assert handlers.api_register(_http({**REQ, "nights": ["manang", "atlantis"]}))["statusCode"] == 400
+    r = handlers.api_register(_http({**REQ, "emergency_contact": "Sarah (sister)"}))
+    assert r["statusCode"] == 400 and "emergency_contact" in json.loads(r["body"])["error"]
     assert handlers.api_checkin(_http({"trek_id": "NOPE", "stop": "chame"}))["statusCode"] == 404
 
 

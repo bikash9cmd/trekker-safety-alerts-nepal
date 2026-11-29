@@ -29,6 +29,7 @@ COMMANDS = {"IN": "in", "ARRIVED": "in", "PUGE": "in", "PUGYO": "in", "OK": "ok"
 TREK_ID = re.compile(r"\b[A-Z0-9]{10}\b")
 KEYWORDS = {*COMMANDS, "BATO"}
 GLUED = re.compile(r"([A-Za-z]+)(?![A-Za-z])\W*(\w.*)")   # "HELP:ankle", "IN-Chame", "STAY2"
+PHONE_CHARS = re.compile(r"\+?[\d\s().-]+")              # \d also matches Devanagari digits
 
 
 @dataclass
@@ -53,6 +54,15 @@ def normalise_phone(raw: str) -> str:
     if digits.startswith("977") and len(digits) >= 11:
         digits = digits[3:]
     return "+977" + digits.lstrip("0")
+
+
+def is_phone(raw: str) -> bool:
+    """True if `raw` is only a phone number as people write one ("98XXXXXXXX", "+44 7700 900123",
+    "01-4400000", Devanagari digits), with 7 to 15 digits. A name, or a name with a number in it,
+    is not: normalising it would guess the digits and text a stranger."""
+    raw = raw.strip()
+    digits = re.sub(r"\D", "", raw)
+    return bool(PHONE_CHARS.fullmatch(raw)) and 7 <= len(digits) <= 15
 
 
 def parse(text: str) -> Command:

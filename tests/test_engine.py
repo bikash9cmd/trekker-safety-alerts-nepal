@@ -1,7 +1,7 @@
 import pytest
 
 from bato import config, sms
-from bato.itinerary import OVERDUE
+from bato.itinerary import OVERDUE, ItineraryError
 from bato.store import Conflict
 
 from .conftest import at
@@ -12,6 +12,33 @@ def test_phone_numbers_as_written_in_nepal():
     assert n("9841000001") == n("+977 984-1000001") == n("९८४१०००००१") == "+9779841000001"
     assert n("01-4400000") == "+97714400000"           # a Kathmandu landline, not a US number
     assert n("0044 7700 900123") == n("+44 7700 900123") == "+447700900123"
+
+
+@pytest.mark.parametrize("raw,ok", [
+    ("9841000001", True), ("+44 7700 900123", True), ("0044 (7700) 900-123", True), ("01-4400000", True),
+    ("९८४१०००००१", True), ("Sarah", False), ("Mum +447700900123", False), ("12345", False), ("", False),
+    ("+1234567890123456", False),
+])
+def test_what_counts_as_a_phone_number(raw, ok):
+    assert sms.is_phone(raw) is ok
+
+
+@pytest.mark.parametrize("written", ["9851000009", "+977 985-1000009", "९८५१०००००९"])
+def test_rescue_case_reaches_an_emergency_contact_written_as_a_nepali_mobile(world, written):
+    tid = world.register(emergency_contact=written).trek_id
+    assert world.store.get_trek(tid).emergency_contact == "+9779851000009"
+    world.sms("IN chame", at(2, 13))
+    world.run_until(at(3, 23))
+    assert any(p == "+9779851000009" and "you are listed for" in t for p, t in world.phones.sent)
+    world.sms("IN upper pisang", at(3, 23, 30))
+    assert any(p == "+9779851000009" and "FOUND" in t for p, t in world.phones.sent)
+
+
+def test_emergency_contact_is_optional_but_must_be_a_number_when_given(world):
+    assert world.register(emergency_contact="").trek_id
+    assert world.register(emergency_contact="0044 7700 900456").trek_id
+    with pytest.raises(ItineraryError, match="emergency_contact"):
+        world.register(emergency_contact="Sarah, sister in London")
 
 
 @pytest.mark.parametrize("text,action,extra", [

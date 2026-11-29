@@ -46,6 +46,14 @@ class Engine:
                "agency_phone": sms.normalise_phone(req.get("agency_phone", ""))}
         if req.get("lead_phone"):
             req["lead_phone"] = sms.normalise_phone(req["lead_phone"])
+        contact = str(req.get("emergency_contact") or "").strip()
+        if contact:
+            # L3 texts this number, and only numbers in E.164 can be texted, so a contact typed as
+            # 98XXXXXXXX must be normalised like the other phones, and a name must be refused here
+            # rather than skipped silently during a rescue case.
+            if not sms.is_phone(contact):
+                raise itinerary.ItineraryError("emergency_contact must be a phone number")
+            req["emergency_contact"] = sms.normalise_phone(contact)
         trek = itinerary.register(req, self.trails)
         self.store.save_trek(trek)
         self.store.set_crossings(trek, [], itinerary.crosses(trek))
